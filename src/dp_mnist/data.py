@@ -44,10 +44,10 @@ def get_loaders(
 ) -> tuple[DataLoader, DataLoader]:
     """Build train/test DataLoaders.
 
-    Opacus replaces the train loader sampler at runtime with a
-    UniformWithReplacementSampler (Poisson sampling over lots). We therefore
-    keep the plain shuffling sampler here; `PrivacyEngine.make_private_with_epsilon`
-    rebuilds the loader as needed.
+    For DP runs the train loader is rewritten by Opacus at
+    `PrivacyEngine.make_private` into a UniformWithReplacementSampler (Poisson
+    sampling over lots). We therefore keep a plain shuffling sampler here;
+    Opacus rebuilds the loader as needed.
     """
     train_ds, test_ds = get_mnist_datasets(data_dir)
 

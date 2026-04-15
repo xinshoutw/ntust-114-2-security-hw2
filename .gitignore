@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# uv / venv
+.venv/
+venv/
+.python-version.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Data / outputs
+data/
+results/checkpoints/
+results/**/*.pt
+results/**/*.ckpt
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.local
+# HW2 build artefacts / planning docs (not tracked)
+PLAN.md
+scripts/generate_report.py
+report/HW2_Report.docx

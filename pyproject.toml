@@ -1,0 +1,25 @@
+[project]
+name = "dp-mnist"
+version = "0.1.0"
+description = "Deep Learning with Differential Privacy (DP-SGD) on MNIST — HW2 implementation of Abadi et al. 2016"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.2,<2.5",
+    "torchvision>=0.17",
+    "opacus>=1.5.2",
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+    "pandas>=2.2",
+    "tqdm>=4.66",
+    "python-docx>=1.1",
+]
+
+[project.scripts]
+dp-train = "dp_mnist.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dp_mnist"]

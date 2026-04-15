@@ -9,10 +9,21 @@ Implements Algorithm 1 of Abadi et al. 2016 via Opacus:
 4.  Addition of Gaussian noise N(0, sigma^2 * C^2 * I) to the summed clipped
     gradients, then averaging by L (`noise_multiplier` = sigma).
 5.  Privacy accounting via the RDP accountant; epsilon is queried at
-    `delta = 1/N` (1e-5 for MNIST, matching Abadi et al.).
+    `target_delta` (we use 1e-5 for MNIST, which is below 1/N ≈ 1.67e-5
+    and the standard choice in the literature).
+
+The PrivacyEngine is constructed with default `secure_mode=False`. This is
+appropriate for experiments but the final (ε, δ) claim is not cryptographically
+formal — it would require `torchcsprng` + `secure_mode=True`. This caveat is
+echoed in the report.
+
+Seeding is the caller's responsibility: set RNGs before constructing the
+model and again before calling `train_dp` to keep initial weights, data
+shuffling and Gaussian noise draws reproducible across runs.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import Callable
 
@@ -24,7 +35,7 @@ from torch import nn, optim
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from .train import EpochMetric, evaluate, pick_device
+from .train import EpochMetric, RunResult, evaluate, pick_device
 
 
 @dataclass
@@ -36,7 +47,7 @@ class DPConfig:
     max_physical_batch_size: int = 256  # caps per-step memory via microbatching
     max_grad_norm: float = 1.0  # clipping norm C (per-sample L2)
     noise_multiplier: float = 1.0  # sigma — higher = stronger privacy, lower acc
-    target_delta: float = 1e-5  # standard delta for MNIST (< 1/N = 1/60000)
+    target_delta: float = 1e-5  # standard delta for MNIST (< 1/N ≈ 1.67e-5)
     seed: int = 42
     log_fn: Callable[[str], None] = print
 
@@ -47,15 +58,13 @@ def train_dp(
     test_loader: DataLoader,
     cfg: DPConfig,
     device: torch.device | None = None,
-) -> tuple[list[EpochMetric], float]:
-    """Run DP-SGD training.
+) -> tuple[RunResult, float]:
+    """Run DP-SGD training. Caller must seed RNGs beforehand.
 
-    Returns the per-epoch metrics (including the running epsilon) and the
-    final (ε, δ) spent after the last epoch.
+    Returns (RunResult with per-epoch metrics including running epsilon,
+    final epsilon at `target_delta`).
     """
     device = device or pick_device()
-    torch.manual_seed(cfg.seed)
-
     model = model.to(device)
     optimizer = optim.SGD(model.parameters(), lr=cfg.lr, momentum=cfg.momentum)
 
@@ -70,6 +79,7 @@ def train_dp(
     )
 
     history: list[EpochMetric] = []
+    start = time.perf_counter()
     for epoch in range(1, cfg.epochs + 1):
         model.train()
         loss_sum = 0.0
@@ -105,11 +115,12 @@ def train_dp(
             )
         )
         cfg.log_fn(
-            f"[dp sigma={cfg.noise_multiplier} C={cfg.max_grad_norm}] "
+            f"[dp seed={cfg.seed} sigma={cfg.noise_multiplier:.3f} C={cfg.max_grad_norm}] "
             f"epoch {epoch:02d}  train_loss={train_loss:.4f}  "
             f"test_loss={test_loss:.4f}  test_acc={test_acc:.4f}  "
             f"eps={epsilon:.3f} (delta={cfg.target_delta})"
         )
 
+    duration = time.perf_counter() - start
     final_epsilon = privacy_engine.get_epsilon(cfg.target_delta)
-    return history, final_epsilon
+    return RunResult(history=history, duration_sec=duration, device=str(device)), final_epsilon

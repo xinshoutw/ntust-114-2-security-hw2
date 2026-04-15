@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from .data import get_loaders
 from .dp_train import DPConfig, train_dp
 from .model import build_model
 from .privacy import find_noise_multiplier_for_epsilon
+from .seeding import set_seed
 from .train import TrainConfig, pick_device, train_baseline
 
 
@@ -45,8 +47,14 @@ def main() -> None:
     device = pick_device()
     print(f"device: {device}")
 
-    train_loader, test_loader = get_loaders(batch_size=args.batch_size, seed=args.seed)
+    # Seed before building the model so the initial weights are reproducible.
+    set_seed(args.seed)
     model = build_model()
+
+    # Re-seed before building loaders / training so data shuffling and (for DP)
+    # Poisson sampling and Gaussian noise draws are reproducible too.
+    set_seed(args.seed)
+    train_loader, test_loader = get_loaders(batch_size=args.batch_size, seed=args.seed)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -58,13 +66,15 @@ def main() -> None:
             batch_size=args.batch_size,
             seed=args.seed,
         )
-        history = train_baseline(model, train_loader, test_loader, cfg, device)
+        result = train_baseline(model, train_loader, test_loader, cfg, device)
         payload = {
             "mode": "baseline",
-            "config": vars(cfg) | {"log_fn": None},
-            "history": [h.__dict__ for h in history],
-            "final_accuracy": history[-1].test_acc,
+            "config": {k: v for k, v in vars(cfg).items() if k != "log_fn"},
+            "history": [asdict(h) for h in result.history],
+            "final_accuracy": result.history[-1].test_acc,
             "final_epsilon": None,
+            "duration_sec": result.duration_sec,
+            "device": result.device,
         }
     else:
         if args.target_epsilon is not None and args.noise_multiplier is not None:
@@ -91,14 +101,16 @@ def main() -> None:
             target_delta=args.delta,
             seed=args.seed,
         )
-        history, epsilon = train_dp(model, train_loader, test_loader, cfg, device)
+        result, epsilon = train_dp(model, train_loader, test_loader, cfg, device)
         payload = {
             "mode": "dp",
-            "config": vars(cfg) | {"log_fn": None},
-            "history": [h.__dict__ for h in history],
-            "final_accuracy": history[-1].test_acc,
+            "config": {k: v for k, v in vars(cfg).items() if k != "log_fn"},
+            "history": [asdict(h) for h in result.history],
+            "final_accuracy": result.history[-1].test_acc,
             "final_epsilon": epsilon,
             "target_epsilon": args.target_epsilon,
+            "duration_sec": result.duration_sec,
+            "device": result.device,
         }
 
     args.output.write_text(json.dumps(payload, indent=2, default=str))

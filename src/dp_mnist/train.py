@@ -1,11 +1,18 @@
-"""Training loops — non-private baseline and DP-SGD variant.
+"""Training loops — non-private baseline.
 
-The baseline (`train_baseline`) uses plain SGD and is used as an upper-bound
-reference for accuracy. The DP variant is provided in a sibling function
-(`train_dp`) that wraps the model/optimizer/loader with Opacus' PrivacyEngine.
+`train_baseline` runs plain SGD with no privacy machinery. It is used as a
+reference line for accuracy; note that it is *not* guaranteed to be an upper
+bound, since DP-SGD uses a different learning-rate/momentum schedule and at
+low noise multipliers gradient clipping can act as a mild regularizer.
+
+Seeding is the caller's responsibility: the RNG state must be set *before*
+the model is constructed so that initial weights are reproducible, and set
+again just before training so that data shuffling is reproducible. See
+`dp_mnist.seeding.set_seed`.
 """
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -33,6 +40,13 @@ class TrainConfig:
     batch_size: int = 256
     seed: int = 42
     log_fn: Callable[[str], None] = field(default=print)
+
+
+@dataclass
+class RunResult:
+    history: list[EpochMetric]
+    duration_sec: float
+    device: str
 
 
 def pick_device() -> torch.device:
@@ -69,14 +83,14 @@ def train_baseline(
     test_loader: DataLoader,
     cfg: TrainConfig,
     device: torch.device | None = None,
-) -> list[EpochMetric]:
-    """Standard non-private SGD training loop used as the accuracy ceiling."""
+) -> RunResult:
+    """Non-private SGD training loop. Caller must seed RNGs beforehand."""
     device = device or pick_device()
-    torch.manual_seed(cfg.seed)
     model = model.to(device)
     optimizer = optim.SGD(model.parameters(), lr=cfg.lr, momentum=cfg.momentum)
 
     history: list[EpochMetric] = []
+    start = time.perf_counter()
     for epoch in range(1, cfg.epochs + 1):
         model.train()
         loss_sum = 0.0
@@ -94,7 +108,8 @@ def train_baseline(
         test_loss, test_acc = evaluate(model, test_loader, device)
         history.append(EpochMetric(epoch, train_loss, test_loss, test_acc))
         cfg.log_fn(
-            f"[baseline] epoch {epoch:02d}  train_loss={train_loss:.4f}  "
+            f"[baseline seed={cfg.seed}] epoch {epoch:02d}  train_loss={train_loss:.4f}  "
             f"test_loss={test_loss:.4f}  test_acc={test_acc:.4f}"
         )
-    return history
+    duration = time.perf_counter() - start
+    return RunResult(history=history, duration_sec=duration, device=str(device))

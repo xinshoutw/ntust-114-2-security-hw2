@@ -19,18 +19,21 @@ from torch import nn
 class MnistCNN(nn.Module):
     def __init__(self, num_classes: int = 10) -> None:
         super().__init__()
+        # ReLU must be out-of-place: Opacus wraps layers with per-sample
+        # gradient hooks and inplace ops on hook-returned views raise
+        # "view is being modified inplace" during the backward pass.
         self.features = nn.Sequential(
             nn.Conv2d(1, 16, kernel_size=8, stride=2, padding=3),
-            nn.ReLU(inplace=True),
+            nn.ReLU(inplace=False),
             nn.MaxPool2d(kernel_size=2, stride=1),
             nn.Conv2d(16, 32, kernel_size=4, stride=2, padding=0),
-            nn.ReLU(inplace=True),
+            nn.ReLU(inplace=False),
             nn.MaxPool2d(kernel_size=2, stride=1),
         )
         self.classifier = nn.Sequential(
             nn.Flatten(),
             nn.Linear(32 * 4 * 4, 32),
-            nn.ReLU(inplace=True),
+            nn.ReLU(inplace=False),
             nn.Linear(32, num_classes),
         )
 

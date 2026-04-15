@@ -1,0 +1,27 @@
+{
+  "device": "mps",
+  "torch_version": "2.4.1",
+  "opacus_version": "1.5.4",
+  "platform": "macOS-26.2-arm64-arm-64bit",
+  "machine": "arm64",
+  "processor": "arm",
+  "hostname": "mac-mini.xinshoutw.lan",
+  "python_version": "3.11.15",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "target_epsilons": [
+    0.5,
+    2.0,
+    8.0
+  ],
+  "epochs": 15,
+  "batch_size": 256,
+  "delta": 1e-05,
+  "dp_secure_mode": false,
+  "started_at": "2026-04-15T13:58:56+0800",
+  "total_duration_sec": 2297.7735172500834,
+  "finished_at": "2026-04-15T14:37:14+0800"
+}

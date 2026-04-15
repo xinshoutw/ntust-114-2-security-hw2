@@ -1,0 +1,5 @@
+run,mode,target_epsilon,sigma,final_epsilon,final_accuracy
+baseline,baseline,,,,0.9613
+dp_eps_0.5,dp,0.5,2.109375,0.4946002068342519,0.8912
+dp_eps_2.0,dp,2.0,0.899658203125,1.9938949088428628,0.9548
+dp_eps_8.0,dp,8.0,0.5712890625,7.982625969430175,0.9685

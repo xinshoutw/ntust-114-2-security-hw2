@@ -25,6 +25,7 @@ data/
 results/checkpoints/
 results/**/*.pt
 results/**/*.ckpt
+results/run.log
 
 # Jupyter
 .ipynb_checkpoints/
